@@ -1,0 +1,18 @@
+{
+  "name": "playwright-qa-suite",
+  "version": "1.0.0",
+  "description": "Playwright cross-browser test suite — Jayden Adenusi QA Portfolio",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:chromium": "npx playwright test --project=Chromium",
+    "test:firefox": "npx playwright test --project=Firefox",
+    "test:webkit": "npx playwright test --project=WebKit",
+    "test:mobile": "npx playwright test --project='Mobile Chrome' --project='Mobile Safari'",
+    "test:smoke": "npx playwright test --grep @smoke",
+    "test:api": "npx playwright test --grep @api",
+    "report": "npx playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.42.1"
+  }
+}

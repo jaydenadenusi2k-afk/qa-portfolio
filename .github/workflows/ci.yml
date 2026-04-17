@@ -1,0 +1,171 @@
+name: QA Portfolio — CI Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    # Run full suite every day at 07:00 UTC
+    - cron: '0 7 * * *'
+
+jobs:
+
+  # ── Selenium Python Tests ──────────────────────────────────────────────────
+  selenium-tests:
+    name: Selenium (Python) — UI Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: selenium-python
+        run: pip install -r requirements.txt
+
+      - name: Install ChromeDriver
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Run smoke tests
+        working-directory: selenium-python
+        run: pytest tests/ -m smoke -v --html=reports/smoke-report.html --self-contained-html
+
+      - name: Run regression tests
+        working-directory: selenium-python
+        run: pytest tests/ -m regression -v --html=reports/regression-report.html --self-contained-html
+
+      - name: Upload HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-reports
+          path: selenium-python/reports/
+
+  # ── Playwright Tests ───────────────────────────────────────────────────────
+  playwright-tests:
+    name: Playwright — Cross-browser Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: playwright-js
+        run: npm install
+
+      - name: Install Playwright browsers
+        working-directory: playwright-js
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run Playwright tests (all browsers)
+        working-directory: playwright-js
+        run: npx playwright test --reporter=html
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-js/playwright-report/
+
+  # ── BDD / Cucumber Tests ───────────────────────────────────────────────────
+  bdd-tests:
+    name: BDD / Cucumber — Behave Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: bdd-cucumber
+        run: pip install -r requirements.txt
+
+      - name: Run smoke scenarios
+        working-directory: bdd-cucumber
+        run: behave features/ --tags=@smoke --format=pretty
+
+      - name: Run all scenarios and output JSON report
+        working-directory: bdd-cucumber
+        run: |
+          mkdir -p reports
+          behave features/ --format=json -o reports/bdd-results.json
+          behave features/ --format=pretty
+
+      - name: Upload BDD report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bdd-report
+          path: bdd-cucumber/reports/
+
+  # ── API Tests via Newman ───────────────────────────────────────────────────
+  api-tests:
+    name: Postman / Newman — API Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Newman and HTML reporter
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Run Postman collection
+        working-directory: postman-api
+        run: |
+          mkdir -p reports
+          newman run collections/ReqRes_API_Tests.postman_collection.json \
+            -e environments/dev.postman_environment.json \
+            --reporters cli,htmlextra \
+            --reporter-htmlextra-export reports/api-report.html \
+            --reporter-htmlextra-title "ReqRes API Test Report" \
+            --bail
+
+      - name: Upload API report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-report
+          path: postman-api/reports/
+
+  # ── Summary job — requires all suites to pass ──────────────────────────────
+  all-tests-passed:
+    name: All test suites passed
+    runs-on: ubuntu-latest
+    needs: [selenium-tests, playwright-tests, bdd-tests, api-tests]
+    if: always()
+
+    steps:
+      - name: Check all jobs succeeded
+        run: |
+          if [ "${{ needs.selenium-tests.result }}" != "success" ] || \
+             [ "${{ needs.playwright-tests.result }}" != "success" ] || \
+             [ "${{ needs.bdd-tests.result }}" != "success" ] || \
+             [ "${{ needs.api-tests.result }}" != "success" ]; then
+            echo "One or more test suites failed."
+            exit 1
+          fi
+          echo "All test suites passed successfully."

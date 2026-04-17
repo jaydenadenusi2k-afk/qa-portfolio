@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.eggs/
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+env/
+
+# Node / Playwright
+node_modules/
+playwright-report/
+test-results/
+screenshots/
+
+# JMeter results (generated — not committed)
+jmeter-performance/results/
+jmeter-performance/reports/
+
+# Test reports (generated — not committed)
+**/reports/*.html
+**/reports/*.json
+**/reports/*.jtl
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Secrets / credentials
+*.env
+.env*
+secrets.json
